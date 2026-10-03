@@ -44,7 +44,8 @@ def _json_number(v: float):
 
 def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_sessions: list[str],
         epochs: int = 30, batch_size: int = 64, lr: float = 1e-3, seed: int = 0,
-        roi: tuple[int, int, int, int] | None = None, device: str = "auto") -> dict:
+        roi: tuple[int, int, int, int] | None = None, device: str = "auto",
+        cache: bool = False) -> dict:
     if epochs < 1:
         raise ValueError(f"epochs must be at least 1, got {epochs}")
     exp = EXPERIMENTS[name]
@@ -56,7 +57,7 @@ def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_
     train_rows, val_rows, test_rows = split_by_session(read_rows(Path(csv_path)), val_sessions, test_sessions)
 
     def dataset(rows):
-        return DrivingDataset(rows, cfg.in_frames, cfg.input_hw, roi)
+        return DrivingDataset(rows, cfg.in_frames, cfg.input_hw, roi, cache=cache)
 
     sampler = WeightedRandomSampler(sampler_weights(train_rows), num_samples=len(train_rows),
                                     replacement=True, generator=torch.Generator().manual_seed(seed))
@@ -121,9 +122,10 @@ def main() -> None:
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--roi", type=int, nargs=4, metavar=("L", "T", "R", "B"))
     p.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    p.add_argument("--cache", action="store_true", help="keep preprocessed frames in memory")
     a = p.parse_args()
     metrics = run(a.name, a.csv, a.out, a.val, a.test, epochs=a.epochs,
-                  roi=tuple(a.roi) if a.roi else None, device=a.device)
+                  roi=tuple(a.roi) if a.roi else None, device=a.device, cache=a.cache)
     print(json.dumps(metrics, indent=2))
 
 

@@ -86,3 +86,20 @@ def test_missing_column_rejected(synthetic_csv):
     _rewrite(synthetic_csv, lambda ls: [ls[0].replace("steering", "steer")] + ls[1:])
     with pytest.raises(ValueError, match="steering"):
         read_rows(synthetic_csv)
+
+def test_cache_serves_frames_without_rereading(synthetic_csv):
+    rows = read_rows(synthetic_csv)
+    ds = DrivingDataset(rows, in_frames=3, cache=True)
+    first, _ = ds[2]
+    for r in rows[:3]:
+        r.path.unlink()                           # files gone: only the cache can answer
+    again, _ = ds[2]
+    assert torch.equal(first, again)
+
+def test_without_cache_frames_are_reread(synthetic_csv):
+    rows = read_rows(synthetic_csv)
+    ds = DrivingDataset(rows)
+    ds[0]
+    rows[0].path.unlink()
+    with pytest.raises(FileNotFoundError):
+        ds[0]

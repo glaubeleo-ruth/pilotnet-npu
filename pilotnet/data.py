@@ -80,11 +80,14 @@ def preprocess(img: Image.Image, input_hw: tuple[int, int], roi: Roi | None) -> 
 
 class DrivingDataset(Dataset):
     def __init__(self, rows: list[Row], in_frames: int = 1,
-                 input_hw: tuple[int, int] = (66, 200), roi: Roi | None = None):
+                 input_hw: tuple[int, int] = (66, 200), roi: Roi | None = None,
+                 cache: bool = False):
         missing = [r.path for r in rows if not r.path.exists()]
         if missing:
             raise FileNotFoundError(f"{len(missing)} image(s) missing, first: {missing[0]}")
         self.rows, self.in_frames, self.input_hw, self.roi = rows, in_frames, input_hw, roi
+        # Optional in-memory cache of preprocessed frames: decode each image once, not every epoch.
+        self._cache: dict[int, torch.Tensor] | None = {} if cache else None
         # Index of the first row of each contiguous run, so stacks never cross a
         # session boundary or a gap in frame_idx (dropped or removed frames).
         self._start = []
@@ -97,8 +100,13 @@ class DrivingDataset(Dataset):
         return len(self.rows)
 
     def _frame(self, i: int) -> torch.Tensor:
+        if self._cache is not None and i in self._cache:
+            return self._cache[i]
         with Image.open(self.rows[i].path) as img:
-            return preprocess(img, self.input_hw, self.roi)
+            x = preprocess(img, self.input_hw, self.roi)
+        if self._cache is not None:
+            self._cache[i] = x
+        return x
 
     def __getitem__(self, i: int):
         # Oldest frame first; the opening frames of a run repeat its first frame.
