@@ -19,4 +19,6 @@ EXPERIMENTS: dict[str, Experiment] = {
     "res96": Experiment(PilotNetConfig(use_bn=True, tail="gap", input_hw=(96, 288))),
     "huber": Experiment(PilotNetConfig(use_bn=True), loss="huber"),       # vs bn
     "weighted": Experiment(PilotNetConfig(use_bn=True), loss="weighted_mse"),  # vs bn
+    # The two changes that helped on their own, combined (vs stack3 and vs huber).
+    "stack3_huber": Experiment(PilotNetConfig(use_bn=True, in_frames=3), loss="huber"),
 }
