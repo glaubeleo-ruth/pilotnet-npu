@@ -7,7 +7,7 @@ import argparse
 import csv
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pilotnet.data import COLUMNS
@@ -15,6 +15,13 @@ from pilotnet.data import COLUMNS
 FULL_SCALE_DEG = 90.0   # wheel angle mapped to steering 1.0; larger angles are clipped
 MAX_GAP_S = 1.0         # a longer pause between frames starts a new session
 CHUNK_FRAMES = 3000     # long recordings are cut into sessions of at most this many frames
+
+
+def _parse_stamp(stamp: str) -> datetime:
+    # The last field is milliseconds without zero padding (":11" is 11 ms), so it
+    # cannot go through %f, which would read it as 0.11 s.
+    head, ms = stamp.rsplit(":", 1)
+    return datetime.strptime(head, "%Y-%m-%d %H:%M:%S") + timedelta(milliseconds=int(ms))
 
 
 def convert(src_dir: Path, out_csv: Path, full_scale_deg: float = FULL_SCALE_DEG,
@@ -34,7 +41,7 @@ def convert(src_dir: Path, out_csv: Path, full_scale_deg: float = FULL_SCALE_DEG
                 name, rest = line.split(maxsplit=1)
                 angle_text, stamp = rest.strip().split(",", 1)
                 angle = float(angle_text)
-                time = datetime.strptime(stamp.strip(), "%Y-%m-%d %H:%M:%S:%f")
+                time = _parse_stamp(stamp.strip())
             except ValueError as e:
                 raise ValueError(f"{src_dir / 'data.txt'} line {n}: {e}") from None
             if not (src_dir / name).exists():
