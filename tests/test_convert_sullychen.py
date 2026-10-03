@@ -55,6 +55,7 @@ def test_unpadded_milliseconds_do_not_split_sessions(tmp_path):
     # The real file writes 11 ms as ":11", not ":011".
     src = make(tmp_path, ["0.jpg 0.0,2018-07-01 17:09:44:972",
                           "1.jpg 0.0,2018-07-01 17:09:45:11",
-                          "2.jpg 0.0,2018-07-01 17:09:45:72"])
+                          "2.jpg 0.0,2018-07-01 17:09:45:72",
+                          "3.jpg 0.0,2018-07-01 17:09:45:132"])   # read as 0.132 s after 0.72 s if misparsed
     stats = convert(src, tmp_path / "drive.csv")
-    assert stats["sessions"] == 1 and stats["frames"] == 3
+    assert stats["sessions"] == 1 and stats["frames"] == 4
