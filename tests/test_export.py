@@ -29,3 +29,17 @@ def test_smoother():
     assert s.update(1.0) == 1.0
     assert s.update(0.0) == pytest.approx(0.5)
     assert SteeringSmoother().update(3.0) == 1.0
+
+def test_smoother_ignores_non_finite_input():
+    s = SteeringSmoother(alpha=0.5)
+    assert s.update(float("nan")) == 0.0          # nothing valid seen yet
+    assert s.update(0.4) == pytest.approx(0.4)
+    assert s.update(float("nan")) == pytest.approx(0.4)
+    assert s.update(float("inf")) == pytest.approx(0.4)
+    assert s.update(0.0) == pytest.approx(0.2)
+
+def test_smoother_does_not_wind_up():
+    s = SteeringSmoother(alpha=0.5)
+    for _ in range(3):
+        assert s.update(50.0) == 1.0
+    assert s.update(-0.2) == pytest.approx(0.4)   # from a clamped state of 1.0

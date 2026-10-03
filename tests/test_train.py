@@ -26,3 +26,30 @@ def test_metrics_record_how_the_run_was_made(synthetic_csv, tmp_path):
     assert m["roi"] == [0, 40, 320, 120] and m["input_hw"] == [96, 288] and m["in_frames"] == 1
     assert m["seed"] == 7 and m["epochs"] == 1
     assert m["val_sessions"] == ["s1"] and m["test_sessions"] == ["s2"]
+
+import math, pytest
+from pilotnet import train as train_mod
+
+def test_zero_epochs_rejected(synthetic_csv, tmp_path):
+    with pytest.raises(ValueError, match="epochs"):
+        run("baseline", synthetic_csv, tmp_path, ["s1"], ["s2"], epochs=0, device="cpu")
+
+def test_diverged_run_fails_clearly(synthetic_csv, tmp_path):
+    with pytest.raises(RuntimeError, match="finite"):
+        run("baseline", synthetic_csv, tmp_path, ["s1"], ["s2"], epochs=1, batch_size=4,
+            lr=float("inf"), device="cpu")
+    assert not (tmp_path / "baseline" / "metrics.json").exists()
+
+def test_nan_test_metrics_written_as_null(synthetic_csv, tmp_path, monkeypatch):
+    real = train_mod._evaluate
+    calls = []
+    def fake(model, loader, device):                 # validation is real; the final test pass is NaN
+        calls.append(1)
+        m = real(model, loader, device)
+        return m if len(calls) == 1 else {**m, "mae": math.nan, "mse": math.nan}
+    monkeypatch.setattr(train_mod, "_evaluate", fake)
+    run("baseline", synthetic_csv, tmp_path, ["s1"], ["s2"], epochs=1, batch_size=4, device="cpu")
+    text = (tmp_path / "baseline" / "metrics.json").read_text()
+    assert "NaN" not in text
+    saved = json.loads(text)
+    assert saved["test_mae"] is None and saved["test_mse"] is None

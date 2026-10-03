@@ -81,3 +81,8 @@ def test_val_test_overlap_rejected(synthetic_csv):
 def test_unknown_session_rejected(synthetic_csv):
     with pytest.raises(ValueError, match="typo"):
         split_by_session(read_rows(synthetic_csv), ["s1", "typo"], ["s2"])
+
+def test_missing_column_rejected(synthetic_csv):
+    _rewrite(synthetic_csv, lambda ls: [ls[0].replace("steering", "steer")] + ls[1:])
+    with pytest.raises(ValueError, match="steering"):
+        read_rows(synthetic_csv)

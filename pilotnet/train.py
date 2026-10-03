@@ -38,13 +38,15 @@ def _evaluate(model, loader, device) -> dict[str, float]:
 
 
 def _json_number(v: float):
-    # metrics.json must stay valid JSON, so "no curve samples" is null, not NaN.
-    return None if math.isnan(v) else v
+    # metrics.json must stay valid JSON, so NaN and infinity are written as null.
+    return v if math.isfinite(v) else None
 
 
 def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_sessions: list[str],
         epochs: int = 30, batch_size: int = 64, lr: float = 1e-3, seed: int = 0,
         roi: tuple[int, int, int, int] | None = None, device: str = "auto") -> dict:
+    if epochs < 1:
+        raise ValueError(f"epochs must be at least 1, got {epochs}")
     exp = EXPERIMENTS[name]
     cfg = exp.model
     torch.manual_seed(seed)
@@ -78,6 +80,9 @@ def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_
             best_mae, best_epoch = val_mae, epoch
             best_state = copy.deepcopy(model.state_dict())
 
+    if best_state is None:
+        raise RuntimeError("validation MAE was never finite; training diverged (try a lower lr)")
+
     # Test metrics come from the best-validation weights, measured once.
     model.load_state_dict(best_state)
     test = _evaluate(model, test_loader, dev)
@@ -85,8 +90,8 @@ def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_
         "experiment": name,
         "params": count_params(model),
         "val_mae": best_mae,
-        "test_mae": test["mae"],
-        "test_mse": test["mse"],
+        "test_mae": _json_number(test["mae"]),
+        "test_mse": _json_number(test["mse"]),
         "test_mae_curve": _json_number(test["mae_curve"]),
         "best_epoch": best_epoch,
         # How the run was made: inference and calibration must use the same roi and input size.

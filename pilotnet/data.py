@@ -10,6 +10,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 
 Roi = tuple[int, int, int, int]  # (left, top, right, bottom) in source-frame pixels
+COLUMNS = ("session", "frame_idx", "path", "steering")
 
 
 @dataclass(frozen=True)
@@ -25,8 +26,12 @@ def read_rows(csv_path: Path) -> list[Row]:
     csv_path = Path(csv_path)
     rows = []
     with csv_path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        missing = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f"{csv_path.name}: missing column(s) {missing}; expected {list(COLUMNS)}")
         # start=1: the header is row 0, so the first data row is row 1.
-        for n, rec in enumerate(csv.DictReader(f), start=1):
+        for n, rec in enumerate(reader, start=1):
             try:
                 steering = float(rec["steering"])
                 frame_idx = int(rec["frame_idx"])
