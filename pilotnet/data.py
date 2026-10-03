@@ -36,11 +36,20 @@ def read_rows(csv_path: Path) -> list[Row]:
                 raise ValueError(f"{csv_path.name} row {n}: steering {rec['steering']!r} is outside -1..1")
             rows.append(Row(rec["session"], frame_idx, csv_path.parent / rec["path"], steering))
     rows.sort(key=lambda r: (r.session, r.frame_idx))
+    for a, b in zip(rows, rows[1:]):
+        if (a.session, a.frame_idx) == (b.session, b.frame_idx):
+            raise ValueError(f"{csv_path.name}: duplicate frame {a.frame_idx} in session {a.session!r}")
     return rows
 
 
 def split_by_session(rows: list[Row], val_sessions: list[str], test_sessions: list[str]):
     """Return (train, val, test), keeping every session whole."""
+    both = set(val_sessions) & set(test_sessions)
+    if both:
+        raise ValueError(f"sessions in both val and test: {sorted(both)}")
+    unknown = (set(val_sessions) | set(test_sessions)) - {r.session for r in rows}
+    if unknown:
+        raise ValueError(f"sessions not in the CSV: {sorted(unknown)}")
     val = [r for r in rows if r.session in val_sessions]
     test = [r for r in rows if r.session in test_sessions]
     train = [r for r in rows if r.session not in val_sessions and r.session not in test_sessions]
@@ -51,7 +60,11 @@ def split_by_session(rows: list[Row], val_sessions: list[str], test_sessions: li
 
 
 def preprocess(img: Image.Image, input_hw: tuple[int, int], roi: Roi | None) -> torch.Tensor:
-    """Crop to the ROI, resize to (H, W), scale to -0.5..0.5. Shared with inference."""
+    """Crop to the ROI, resize to (H, W), scale to -0.5..0.5.
+
+    Inference and INT8 calibration must reproduce this exactly: same ROI, and an
+    antialiased bilinear downscale (PIL's BILINEAR), not plain bilinear sampling.
+    """
     if roi is not None:
         img = img.crop(roi)
     h, w = input_hw
@@ -67,10 +80,13 @@ class DrivingDataset(Dataset):
         if missing:
             raise FileNotFoundError(f"{len(missing)} image(s) missing, first: {missing[0]}")
         self.rows, self.in_frames, self.input_hw, self.roi = rows, in_frames, input_hw, roi
-        # Index of the first row of each row's session, so stacks never cross sessions.
+        # Index of the first row of each contiguous run, so stacks never cross a
+        # session boundary or a gap in frame_idx (dropped or removed frames).
         self._start = []
         for i, r in enumerate(rows):
-            self._start.append(i if i == 0 or rows[i - 1].session != r.session else self._start[-1])
+            prev = rows[i - 1] if i else None
+            contiguous = prev is not None and prev.session == r.session and prev.frame_idx + 1 == r.frame_idx
+            self._start.append(self._start[-1] if contiguous else i)
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -80,7 +96,7 @@ class DrivingDataset(Dataset):
             return preprocess(img, self.input_hw, self.roi)
 
     def __getitem__(self, i: int):
-        # Oldest frame first; a session's opening frames repeat its first frame.
+        # Oldest frame first; the opening frames of a run repeat its first frame.
         idxs = [max(i - back, self._start[i]) for back in range(self.in_frames - 1, -1, -1)]
         x = torch.cat([self._frame(j) for j in idxs])
         return x, torch.tensor([self.rows[i].steering], dtype=torch.float32)

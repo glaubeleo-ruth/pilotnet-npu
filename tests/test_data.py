@@ -55,3 +55,29 @@ def test_bad_steering_rejected(synthetic_csv, bad):
 def test_sampler_weights(synthetic_csv):
     w = sampler_weights(read_rows(synthetic_csv)[:8])
     assert w[4] == 1.0 and w[0] == 3.0          # frame 4 steering 0.0, frame 0 steering -0.8
+
+def _rewrite(csv_path, fn):
+    lines = csv_path.read_text().splitlines()
+    csv_path.write_text("\n".join(fn(lines)))
+
+def test_stack_does_not_cross_frame_gap(synthetic_csv):
+    # drop s0 frames 3 and 4: frame 5 must not be stacked with frames 1 and 2
+    _rewrite(synthetic_csv, lambda ls: [l for l in ls if not l.startswith(("s0,3,", "s0,4,"))])
+    ds = DrivingDataset(read_rows(synthetic_csv), in_frames=3)
+    x, _ = ds[3]                                  # s0 frame 5, first after the gap
+    assert [round((x[c, 0, 0].item() + 0.5) * 255) for c in (0, 3, 6)] == [5, 5, 5]
+    x, _ = ds[4]                                  # s0 frame 6
+    assert [round((x[c, 0, 0].item() + 0.5) * 255) for c in (0, 3, 6)] == [5, 5, 6]
+
+def test_duplicate_frame_rejected(synthetic_csv):
+    _rewrite(synthetic_csv, lambda ls: ls + [ls[2]])
+    with pytest.raises(ValueError, match="duplicate"):
+        read_rows(synthetic_csv)
+
+def test_val_test_overlap_rejected(synthetic_csv):
+    with pytest.raises(ValueError, match="both"):
+        split_by_session(read_rows(synthetic_csv), ["s1"], ["s1"])
+
+def test_unknown_session_rejected(synthetic_csv):
+    with pytest.raises(ValueError, match="typo"):
+        split_by_session(read_rows(synthetic_csv), ["s1", "typo"], ["s2"])

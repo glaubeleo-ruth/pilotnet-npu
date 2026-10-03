@@ -89,6 +89,14 @@ def run(name: str, csv_path: Path, out_dir: Path, val_sessions: list[str], test_
         "test_mse": test["mse"],
         "test_mae_curve": _json_number(test["mae_curve"]),
         "best_epoch": best_epoch,
+        # How the run was made: inference and calibration must use the same roi and input size.
+        "roi": list(roi) if roi else None,
+        "input_hw": list(cfg.input_hw),
+        "in_frames": cfg.in_frames,
+        "seed": seed,
+        "epochs": epochs,
+        "val_sessions": list(val_sessions),
+        "test_sessions": list(test_sessions),
     }
 
     run_dir = Path(out_dir) / name
