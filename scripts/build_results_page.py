@@ -100,6 +100,49 @@ code { font:.88em var(--mono); }
 </section>
 
 <section class="stack">
+  <h2>What each change did</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Experiment</th><th>Changed</th><th>Compared with</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td>bn</td><td>BatchNorm after each convolution</td><td>baseline</td><td>Similar test MAE and the least jitter, but worse on curves</td></tr>
+      <tr><td>gap</td><td>Global average pooling tail</td><td>bn</td><td>Half the parameters; higher error and more jitter</td></tr>
+      <tr><td>stack3</td><td>Three stacked frames as input</td><td>bn</td><td>Largest single gain: test MAE about 23% below baseline</td></tr>
+      <tr><td>res96</td><td>96×288 input</td><td>gap</td><td>Worse than gap; tied to the pooling tail, so not resolution alone</td></tr>
+      <tr><td>huber</td><td>Huber loss</td><td>bn</td><td>Small gain; best at the last epoch, so longer training may help</td></tr>
+      <tr><td>weighted</td><td>Curve-weighted MSE</td><td>bn</td><td>Worse; it doubles up with the curve-weighted sampling</td></tr>
+      <tr class="best"><td>stack3_huber</td><td>Three frames and Huber loss</td><td>stack3, huber</td><td>Gains add up: 14% below stack3 and 26% below huber</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">No change brought jitter near the human driver's 0.0084, so the output still needs smoothing when it drives.</p>
+</section>
+
+<section class="stack">
+  <h2>Setup</h2>
+  <div class="tw"><table>
+    <tbody>
+      <tr><td>Data</td><td>SullyChen driving-datasets, 2018-07-01 release: 63,825 frames at 455×256 from one real-road drive of about an hour</td></tr>
+      <tr><td>Sessions</td><td>22 sessions of 3,000 frames; validation s006, s013, s019; test s003, s010, s017</td></tr>
+      <tr><td>Steering</td><td>Wheel angle divided by 90° and clipped to −1…1 (1.5% of frames clipped)</td></tr>
+      <tr><td>Input</td><td>Bottom 150 rows of each frame, resized to 66×200 (96×288 for res96)</td></tr>
+      <tr><td>Training</td><td>15 epochs, batch 64, Adam at 1e-3, weight decay 1e-4, seed 0, curve frames sampled 3× as often</td></tr>
+      <tr><td>Hardware</td><td>Google Colab A100, about 4.5 to 6.7 minutes per experiment</td></tr>
+      <tr><td>Export</td><td>All eight exported to fixed-shape ONNX (opset 13) matching PyTorch within 1e-7</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="stack">
+  <h2>Next steps</h2>
+  <ul>
+    <li>Keep <code>stack3_huber</code> as the lead candidate and the unmodified baseline as its reference.</li>
+    <li>Repeat baseline, stack3, huber and stack3_huber with three or more seeds to see whether the gaps hold.</li>
+    <li>Collect Euro Truck Simulator 2 data through the kit's camera and rerun all eight experiments on it.</li>
+    <li>Convert the ONNX files with the Telechips toolkit and fill in INT8 error and NPU latency. Check first that the nine-channel input of the stacked models converts.</li>
+    <li>Match the stacked frames' spacing to the board's inference rate; this data is about 20 frames per second.</li>
+  </ul>
+</section>
+
+<section class="stack">
   <h2>How to read this</h2>
   <ul>
     <li><b>Data:</b> SullyChen 2018 dataset, 63,825 frames from one continuous real-road drive, cut into 22 sessions of 3,000 frames. Sessions s006, s013, s019 are validation and s003, s010, s017 are test.</li>
@@ -107,6 +150,7 @@ code { font:.88em var(--mono); }
     <li><b>Not the project's data:</b> this is real-road dashcam video, not a camera filming Euro Truck Simulator 2. The ranking may not carry over, and the final model must be retrained on collected data.</li>
     <li><b>Added afterwards:</b> <code>stack3_huber</code> was chosen after seeing the first seven results on these same test sessions, so its margin is somewhat optimistic.</li>
     <li><b>Confounded comparisons:</b> every experiment uses curve-weighted sampling, so <code>weighted</code> stacks loss weighting on top of it. <code>res96</code> uses the pooling tail and should be compared with <code>gap</code>, not <code>bn</code>.</li>
+    <li><b>Zero readings:</b> the recorded steering drops to 0 for single frames in places. These look like gaps in the source recording and were not filtered; they raise every model's error slightly.</li>
     <li><b>Not measured yet:</b> INT8 accuracy, NPU latency and closed-loop lane keeping need the board.</li>
   </ul>
 </section>
