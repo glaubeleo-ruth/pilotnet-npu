@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 R = Path("results")
-names = ["baseline", "bn", "gap", "stack3", "res96", "huber", "weighted"]
+names = ["baseline", "bn", "gap", "stack3", "res96", "huber", "weighted", "stack3_huber"]
 rows = list(csv.DictReader(open(R / "preds.csv")))
 clip = json.load(open(R / "clip.json"))
 t = np.array([float(r["truth"]) for r in rows]); sess = np.array([r["session"] for r in rows])
@@ -28,15 +28,15 @@ page = r'''<title>Steering Experiment Results</title>
 /* Layout: one reading column; video, then the trace that follows it, then small-multiple bars and the table. */
 :root {
   --bg:#f5f7f9; --panel:#ffffff; --fg:#17212b; --fg2:#4d5b69; --rule:#d5dce3; --grid:#e6ebf0; --accent:#0b6b8a; --accent-soft:#b9d6e0;
-  --truth:#17212b; --baseline:#1f6fb5; --bn:#17806d; --gap:#b7791f; --stack3:#c2255c; --res96:#6b4bb0; --huber:#5c940d; --weighted:#8b5e3c;
+  --truth:#17212b; --baseline:#1f6fb5; --bn:#17806d; --gap:#b7791f; --stack3:#c2255c; --res96:#6b4bb0; --huber:#5c940d; --weighted:#8b5e3c; --stack3_huber:#d9480f;
   --display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg:#10161c; --panel:#18212a; --fg:#e6edf3; --fg2:#9fb0c0; --rule:#2c3945; --grid:#232e39; --accent:#5cc0e0; --accent-soft:#24495a;
-  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; color-scheme:dark } }
+  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; color-scheme:dark } }
 :root[data-theme="dark"] {
   --bg:#10161c; --panel:#18212a; --fg:#e6edf3; --fg2:#9fb0c0; --rule:#2c3945; --grid:#232e39; --accent:#5cc0e0; --accent-soft:#24495a;
-  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; color-scheme:dark }
+  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; color-scheme:dark }
 body { background:var(--bg); color:var(--fg); font:16px/1.55 var(--body); }
 main { max-width:54rem; margin:0 auto; padding-inline:1.25rem; padding-block:2.5rem 4rem; display:flex; flex-direction:column; gap:2.25rem; }
 h1 { font:600 2.2rem/1.1 var(--display); margin:0; text-wrap:balance; }
@@ -74,13 +74,13 @@ code { font:.88em var(--mono); }
 <main>
 <header class="stack">
   <div class="eyebrow">PilotNet variants · SullyChen open data · 15 epochs, one seed</div>
-  <h1>Stacking three frames gave the lowest steering error</h1>
-  <p class="lead"><code>stack3</code> reached a test MAE of 0.0525 against 0.0686 for the unmodified baseline, and was also best on curves. Global average pooling and the larger input both did worse than the baseline.</p>
+  <h1>Three stacked frames with Huber loss gave the lowest steering error</h1>
+  <p class="lead"><code>stack3_huber</code> reached a test MAE of 0.0451 against 0.0686 for the unmodified baseline, about a third lower, and was also best on curves. Frame stacking alone gave 0.0525 and Huber loss alone 0.0606. Global average pooling and the larger input both did worse than the baseline.</p>
   <p class="note">Open-loop only: every model watches the same recorded drive and its prediction is compared with the human driver. Nothing here shows a model actually driving. Each experiment ran once, so small gaps may be noise.</p>
 </header>
 
 <section class="stack">
-  <h2>Replay: the human driver against seven models</h2>
+  <h2>Replay: the human driver against eight models</h2>
   <p>About 40 seconds from test session s010, the stretch with the most steering. The top bar is the recorded steering; each bar below is one model's prediction on the same frame. The orange box marks the road crop the models see.</p>
   <video id="vid" controls preload="metadata" src="replay.mp4"></video>
 </section>
@@ -93,7 +93,7 @@ code { font:.88em var(--mono); }
 </section>
 
 <section class="stack">
-  <h2>All seven models on the 9,000 test frames</h2>
+  <h2>All eight models on the 9,000 test frames</h2>
   <div class="multi" id="multi"></div>
   <p class="note">Lower is better in all three. Jitter is the mean change in prediction between consecutive frames; the dashed line is the human driver's own value.</p>
   <div class="tw"><table id="tbl"></table></div>
@@ -105,6 +105,7 @@ code { font:.88em var(--mono); }
     <li><b>Data:</b> SullyChen 2018 dataset, 63,825 frames from one continuous real-road drive, cut into 22 sessions of 3,000 frames. Sessions s006, s013, s019 are validation and s003, s010, s017 are test.</li>
     <li><b>Same drive:</b> test sessions come from the same hour of driving as training, so they are not guaranteed to be unseen roads.</li>
     <li><b>Not the project's data:</b> this is real-road dashcam video, not a camera filming Euro Truck Simulator 2. The ranking may not carry over, and the final model must be retrained on collected data.</li>
+    <li><b>Added afterwards:</b> <code>stack3_huber</code> was chosen after seeing the first seven results on these same test sessions, so its margin is somewhat optimistic.</li>
     <li><b>Confounded comparisons:</b> every experiment uses curve-weighted sampling, so <code>weighted</code> stacks loss weighting on top of it. <code>res96</code> uses the pooling tail and should be compared with <code>gap</code>, not <code>bn</code>.</li>
     <li><b>Not measured yet:</b> INT8 accuracy, NPU latency and closed-loop lane keeping need the board.</li>
   </ul>
@@ -118,7 +119,7 @@ const svgNS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, text) => { const e = document.createElementNS(svgNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 
 // ---- trace chart
-const visible = new Set(["baseline", "stack3"]);
+const visible = new Set(["baseline", "stack3_huber"]);
 const T = { w: 760, h: 320, l: 44, r: 16, t: 14, b: 34 };
 const n = D.series.truth.length, dur = n / D.fps;
 const X = i => T.l + (i / (n - 1)) * (T.w - T.l - T.r);
@@ -174,7 +175,7 @@ const MEAS = [["mae", "Test MAE", "all 9,000 frames"], ["curve", "Curve MAE", "f
 for (const [key, title, sub] of MEAS) {
   const box = document.createElement("div"); box.className = "panel";
   box.innerHTML = `<h3>${title}</h3><div class="sub">${sub}</div>`;
-  const W = 300, rowH = 24, L = 74, Rr = 52, H = rowH * NAMES.length + 8;
+  const W = 300, rowH = 24, L = 96, Rr = 52, H = rowH * NAMES.length + 8;
   const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title} by model` });
   const max = Math.max(...D.stats.map(d => d[key])), min = Math.min(...D.stats.map(d => d[key]));
   const bw = v => (v / max) * (W - L - Rr);

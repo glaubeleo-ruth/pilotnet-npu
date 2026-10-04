@@ -222,5 +222,37 @@
    "s010",
    "s017"
   ]
+ },
+ "stack3_huber": {
+  "experiment": "stack3_huber",
+  "params": 256291,
+  "val_mae": 0.06265034526586533,
+  "test_mae": 0.04513097181916237,
+  "test_mse": 0.005830780137330294,
+  "test_mae_curve": 0.060856759548187256,
+  "best_epoch": 13,
+  "roi": [
+   0,
+   106,
+   455,
+   256
+  ],
+  "input_hw": [
+   66,
+   200
+  ],
+  "in_frames": 3,
+  "seed": 0,
+  "epochs": 15,
+  "val_sessions": [
+   "s006",
+   "s013",
+   "s019"
+  ],
+  "test_sessions": [
+   "s003",
+   "s010",
+   "s017"
+  ]
  }
 }
