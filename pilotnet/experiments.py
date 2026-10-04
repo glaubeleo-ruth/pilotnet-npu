@@ -21,4 +21,6 @@ EXPERIMENTS: dict[str, Experiment] = {
     "weighted": Experiment(PilotNetConfig(use_bn=True), loss="weighted_mse"),  # vs bn
     # The two changes that helped on their own, combined (vs stack3 and vs huber).
     "stack3_huber": Experiment(PilotNetConfig(use_bn=True, in_frames=3), loss="huber"),
+    # Fallback head in case flatten + FC 1152->100 is a problem on the board (vs stack3_huber).
+    "stack3_huber_slim": Experiment(PilotNetConfig(use_bn=True, in_frames=3, tail="slim"), loss="huber"),
 }

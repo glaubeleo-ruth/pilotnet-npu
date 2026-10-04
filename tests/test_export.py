@@ -6,6 +6,7 @@ from pilotnet.export import export_onnx, SteeringSmoother
     PilotNetConfig(),
     PilotNetConfig(in_frames=3, use_bn=True),
     PilotNetConfig(use_bn=True, tail="gap", input_hw=(96, 288)),
+    PilotNetConfig(in_frames=3, use_bn=True, tail="slim"),
 ])
 def test_export_matches_pytorch(cfg, tmp_path):
     model = PilotNet(cfg).train()                 # exported from train mode on purpose

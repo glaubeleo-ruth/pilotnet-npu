@@ -6,6 +6,8 @@ from pilotnet.model import PilotNet, PilotNetConfig, count_params
     (PilotNetConfig(use_bn=True), 252_691),
     (PilotNetConfig(tail="gap"), 131_413),
     (PilotNetConfig(in_frames=3), 255_819),
+    (PilotNetConfig(in_frames=3, use_bn=True, tail="slim"), 145_773),
+    (PilotNetConfig(tail="slim"), 141_669),
 ])
 def test_param_counts(cfg, n_params):
     assert count_params(PilotNet(cfg)) == n_params
@@ -14,6 +16,7 @@ def test_param_counts(cfg, n_params):
     PilotNetConfig(),
     PilotNetConfig(in_frames=3, use_bn=True, tail="gap"),
     PilotNetConfig(input_hw=(96, 288), tail="gap"),
+    PilotNetConfig(in_frames=3, use_bn=True, tail="slim"),
 ])
 def test_output_shape(cfg):
     h, w = cfg.input_hw

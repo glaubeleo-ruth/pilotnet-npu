@@ -3,9 +3,11 @@ from pilotnet.experiments import EXPERIMENTS
 from pilotnet.train import run
 
 def test_experiment_names():
-    assert set(EXPERIMENTS) == {"baseline", "bn", "gap", "stack3", "res96", "huber", "weighted", "stack3_huber"}
+    assert set(EXPERIMENTS) == {"baseline", "bn", "gap", "stack3", "res96", "huber", "weighted", "stack3_huber", "stack3_huber_slim"}
     combo = EXPERIMENTS["stack3_huber"]
     assert combo.model == EXPERIMENTS["stack3"].model and combo.loss == "huber"
+    slim = EXPERIMENTS["stack3_huber_slim"]
+    assert slim.loss == "huber" and slim.model.tail == "slim" and slim.model.in_frames == 3 and slim.model.use_bn
     assert EXPERIMENTS["res96"].model.input_hw == (96, 288) and EXPERIMENTS["res96"].model.tail == "gap"
     assert EXPERIMENTS["stack3"].model.in_frames == 3 and EXPERIMENTS["huber"].loss == "huber"
 

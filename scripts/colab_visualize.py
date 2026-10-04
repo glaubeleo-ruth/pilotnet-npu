@@ -49,7 +49,7 @@ json.dump({"session": test_rows[start].session, "start_frame": test_rows[start].
 
 # Replay video: road frame on top, one steering bar per row below (truth first).
 COLORS = {"truth": (255, 255, 255)}
-PALETTE = [(240, 174, 106), (176, 199, 82), (85, 180, 230), (159, 122, 242), (240, 143, 171), (92, 214, 163), (120, 155, 201), (224, 192, 92)]
+PALETTE = [(240, 174, 106), (176, 199, 82), (85, 180, 230), (159, 122, 242), (240, 143, 171), (92, 214, 163), (120, 155, 201), (43, 146, 255), (200, 200, 120)]
 for n, c in zip(names, PALETTE):
     COLORS[n] = c
 W, FH, ROWH = 910, 512, 34
