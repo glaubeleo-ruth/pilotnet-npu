@@ -254,5 +254,37 @@
    "s010",
    "s017"
   ]
+ },
+ "stack3_huber_slim": {
+  "experiment": "stack3_huber_slim",
+  "params": 145773,
+  "val_mae": 0.07139509171247482,
+  "test_mae": 0.045336514711380005,
+  "test_mse": 0.00500577874481678,
+  "test_mae_curve": 0.053588349372148514,
+  "best_epoch": 11,
+  "roi": [
+   0,
+   106,
+   455,
+   256
+  ],
+  "input_hw": [
+   66,
+   200
+  ],
+  "in_frames": 3,
+  "seed": 0,
+  "epochs": 15,
+  "val_sessions": [
+   "s006",
+   "s013",
+   "s019"
+  ],
+  "test_sessions": [
+   "s003",
+   "s010",
+   "s017"
+  ]
  }
 }

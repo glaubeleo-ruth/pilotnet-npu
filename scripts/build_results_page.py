@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 R = Path("results")
-names = ["baseline", "bn", "gap", "stack3", "res96", "huber", "weighted", "stack3_huber"]
+names = ["baseline", "bn", "gap", "stack3", "res96", "huber", "weighted", "stack3_huber", "stack3_huber_slim"]
 rows = list(csv.DictReader(open(R / "preds.csv")))
 clip = json.load(open(R / "clip.json"))
 t = np.array([float(r["truth"]) for r in rows]); sess = np.array([r["session"] for r in rows])
@@ -28,15 +28,15 @@ page = r'''<title>Steering Experiment Results</title>
 /* Layout: one reading column; video, then the trace that follows it, then small-multiple bars and the table. */
 :root {
   --bg:#f5f7f9; --panel:#ffffff; --fg:#17212b; --fg2:#4d5b69; --rule:#d5dce3; --grid:#e6ebf0; --accent:#0b6b8a; --accent-soft:#b9d6e0;
-  --truth:#17212b; --baseline:#1f6fb5; --bn:#17806d; --gap:#b7791f; --stack3:#c2255c; --res96:#6b4bb0; --huber:#5c940d; --weighted:#8b5e3c; --stack3_huber:#d9480f;
+  --truth:#17212b; --baseline:#1f6fb5; --bn:#17806d; --gap:#b7791f; --stack3:#c2255c; --res96:#6b4bb0; --huber:#5c940d; --weighted:#8b5e3c; --stack3_huber:#d9480f; --stack3_huber_slim:#5c677d;
   --display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg:#10161c; --panel:#18212a; --fg:#e6edf3; --fg2:#9fb0c0; --rule:#2c3945; --grid:#232e39; --accent:#5cc0e0; --accent-soft:#24495a;
-  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; color-scheme:dark } }
+  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; --stack3_huber_slim:#adb5bd; color-scheme:dark } }
 :root[data-theme="dark"] {
   --bg:#10161c; --panel:#18212a; --fg:#e6edf3; --fg2:#9fb0c0; --rule:#2c3945; --grid:#232e39; --accent:#5cc0e0; --accent-soft:#24495a;
-  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; color-scheme:dark }
+  --truth:#e6edf3; --baseline:#6aaef0; --bn:#52c7b0; --gap:#e6b455; --stack3:#f27a9f; --res96:#ab8ff0; --huber:#a3d65c; --weighted:#c99b78; --stack3_huber:#ff922b; --stack3_huber_slim:#adb5bd; color-scheme:dark }
 body { background:var(--bg); color:var(--fg); font:16px/1.55 var(--body); }
 main { max-width:54rem; margin:0 auto; padding-inline:1.25rem; padding-block:2.5rem 4rem; display:flex; flex-direction:column; gap:2.25rem; }
 h1 { font:600 2.2rem/1.1 var(--display); margin:0; text-wrap:balance; }
@@ -75,12 +75,12 @@ code { font:.88em var(--mono); }
 <header class="stack">
   <div class="eyebrow">PilotNet variants · SullyChen open data · 15 epochs, one seed</div>
   <h1>Three stacked frames with Huber loss gave the lowest steering error</h1>
-  <p class="lead"><code>stack3_huber</code> reached a test MAE of 0.0451 against 0.0686 for the unmodified baseline, about a third lower, and was also best on curves. Frame stacking alone gave 0.0525 and Huber loss alone 0.0606. Global average pooling and the larger input both did worse than the baseline.</p>
+  <p class="lead"><code>stack3_huber</code> reached a test MAE of 0.0451 against 0.0686 for the unmodified baseline, about a third lower, and was also best on curves. Frame stacking alone gave 0.0525 and Huber loss alone 0.0606. A slimmer head (<code>stack3_huber_slim</code>) matched it at 0.0453 with 43% fewer parameters. Global average pooling and the larger input both did worse than the baseline.</p>
   <p class="note">Open-loop only: every model watches the same recorded drive and its prediction is compared with the human driver. Nothing here shows a model actually driving. Each experiment ran once, so small gaps may be noise.</p>
 </header>
 
 <section class="stack">
-  <h2>Replay: the human driver against eight models</h2>
+  <h2>Replay: the human driver against nine models</h2>
   <p>About 40 seconds from test session s010, the stretch with the most steering. The top bar is the recorded steering; each bar below is one model's prediction on the same frame. The orange box marks the road crop the models see.</p>
   <video id="vid" controls preload="metadata" src="replay.mp4"></video>
 </section>
@@ -93,7 +93,7 @@ code { font:.88em var(--mono); }
 </section>
 
 <section class="stack">
-  <h2>All eight models on the 9,000 test frames</h2>
+  <h2>All nine models on the 9,000 test frames</h2>
   <div class="multi" id="multi"></div>
   <p class="note">Lower is better in all three. Jitter is the mean change in prediction between consecutive frames; the dashed line is the human driver's own value.</p>
   <div class="tw"><table id="tbl"></table></div>
@@ -111,6 +111,7 @@ code { font:.88em var(--mono); }
       <tr><td>huber</td><td>Huber loss</td><td>bn</td><td>Small gain; best at the last epoch, so longer training may help</td></tr>
       <tr><td>weighted</td><td>Curve-weighted MSE</td><td>bn</td><td>Worse; it doubles up with the curve-weighted sampling</td></tr>
       <tr class="best"><td>stack3_huber</td><td>Three frames and Huber loss</td><td>stack3, huber</td><td>Gains add up: 14% below stack3 and 26% below huber</td></tr>
+      <tr><td>stack3_huber_slim</td><td>Head replaced by a 1×1 convolution to 16 channels, then FC 32 → 1</td><td>stack3_huber</td><td>Same test MAE with 43% fewer parameters; better on curves, worse on validation</td></tr>
     </tbody>
   </table></div>
   <p class="note">No change brought jitter near the human driver's 0.0084, so the output still needs smoothing when it drives.</p>
@@ -126,7 +127,7 @@ code { font:.88em var(--mono); }
       <tr><td>Input</td><td>Bottom 150 rows of each frame, resized to 66×200 (96×288 for res96)</td></tr>
       <tr><td>Training</td><td>15 epochs, batch 64, Adam at 1e-3, weight decay 1e-4, seed 0, curve frames sampled 3× as often</td></tr>
       <tr><td>Hardware</td><td>Google Colab A100, about 4.5 to 6.7 minutes per experiment</td></tr>
-      <tr><td>Export</td><td>All eight exported to fixed-shape ONNX (opset 13) matching PyTorch within 1e-7</td></tr>
+      <tr><td>Export</td><td>All nine exported to fixed-shape ONNX (opset 13) matching PyTorch within 1e-7</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -134,9 +135,9 @@ code { font:.88em var(--mono); }
 <section class="stack">
   <h2>Next steps</h2>
   <ul>
-    <li>Keep <code>stack3_huber</code> as the lead candidate and the unmodified baseline as its reference.</li>
+    <li>Keep <code>stack3_huber</code> as the lead candidate, the unmodified baseline as its reference, and <code>stack3_huber_slim</code> as the fallback if the large head fails to convert or quantise.</li>
     <li>Repeat baseline, stack3, huber and stack3_huber with three or more seeds to see whether the gaps hold.</li>
-    <li>Collect Euro Truck Simulator 2 data through the kit's camera and rerun all eight experiments on it.</li>
+    <li>Collect Euro Truck Simulator 2 data through the kit's camera and rerun all nine experiments on it.</li>
     <li>Convert the ONNX files with the Telechips toolkit and fill in INT8 error and NPU latency. Check first that the nine-channel input of the stacked models converts.</li>
     <li>Match the stacked frames' spacing to the board's inference rate; this data is about 20 frames per second.</li>
   </ul>
@@ -148,7 +149,7 @@ code { font:.88em var(--mono); }
     <li><b>Data:</b> SullyChen 2018 dataset, 63,825 frames from one continuous real-road drive, cut into 22 sessions of 3,000 frames. Sessions s006, s013, s019 are validation and s003, s010, s017 are test.</li>
     <li><b>Same drive:</b> test sessions come from the same hour of driving as training, so they are not guaranteed to be unseen roads.</li>
     <li><b>Not the project's data:</b> this is real-road dashcam video, not a camera filming Euro Truck Simulator 2. The ranking may not carry over, and the final model must be retrained on collected data.</li>
-    <li><b>Added afterwards:</b> <code>stack3_huber</code> was chosen after seeing the first seven results on these same test sessions, so its margin is somewhat optimistic.</li>
+    <li><b>Added afterwards:</b> <code>stack3_huber</code> and <code>stack3_huber_slim</code> were chosen after seeing the first seven results on these same test sessions, so their margins are somewhat optimistic.</li>
     <li><b>Confounded comparisons:</b> every experiment uses curve-weighted sampling, so <code>weighted</code> stacks loss weighting on top of it. <code>res96</code> uses the pooling tail and should be compared with <code>gap</code>, not <code>bn</code>.</li>
     <li><b>Zero readings:</b> the recorded steering drops to 0 for single frames in places. These look like gaps in the source recording and were not filtered; they raise every model's error slightly.</li>
     <li><b>Not measured yet:</b> INT8 accuracy, NPU latency and closed-loop lane keeping need the board.</li>
@@ -219,7 +220,7 @@ const MEAS = [["mae", "Test MAE", "all 9,000 frames"], ["curve", "Curve MAE", "f
 for (const [key, title, sub] of MEAS) {
   const box = document.createElement("div"); box.className = "panel";
   box.innerHTML = `<h3>${title}</h3><div class="sub">${sub}</div>`;
-  const W = 300, rowH = 24, L = 96, Rr = 52, H = rowH * NAMES.length + 8;
+  const W = 320, rowH = 24, L = 124, Rr = 52, H = rowH * NAMES.length + 8;
   const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title} by model` });
   const max = Math.max(...D.stats.map(d => d[key])), min = Math.min(...D.stats.map(d => d[key]));
   const bw = v => (v / max) * (W - L - Rr);
